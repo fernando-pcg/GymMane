@@ -53,7 +53,9 @@ Every message: `{"v": 1, "kind": ..., "dev": <device id>, "rev": <int>, "at": <e
 | `end` | `logged`: `LoggedSession.toJson()` or absent (discarded) | either | `endPeerSession(lid)`, then `upsertPeerLogged(logged)` |
 | `logged` | `logged`: `LoggedSession.toJson()` | either | `upsertPeerLogged(logged)` (e.g. heart rate filed after finishing) |
 | `hr` | `s`: `[[epoch ms, bpm], ...]` new samples, `kcal`: double or absent | watch | `HeartRate.peer` gets the samples and the watch kcal |
-| `hello` | — | either, on start/resume | the receiver answers with `live` if it has an open session |
+| `hello` | — | either, on start/resume | the receiver answers with `live` if it has an open session; the phone also answers with `nutri`, the watch republishes its `intake` queue if it is not empty |
+| `nutri` | `view`: `NutritionState.watchView()` | phone | the watch calls `WatchToday.applyView(view)` (older `built` ignored, acknowledged ops dropped) |
+| `intake` | `ops`: the watch's whole pending queue (`[]` when empty) | watch | the phone calls `applyWatchOps(ops)` (each op id applied once), then sends `nutri` |
 
 `snap` = `{"lid", "session": WorkoutSession.toJson(), "elapsed": seconds, "paused": bool, "restLeft": seconds or null, "countdownMs": ms (only while the start countdown runs)}`.
 Times are relative (`elapsed`, `restLeft`, `countdownMs`), so clock skew between devices does
@@ -74,6 +76,16 @@ running or not, so its ticking value does not send messages.
 Every `live` and `end` message is also stored in the `/gm/live` DataItem, so
 a device that joins late (app closed, screen off, out of range) reads the
 latest state when it starts or resumes.
+
+`nutri` and `intake` carry the Today panel on the watch (water, supplements,
+shakes, fasting, body weight, totals); the view, the op types and the ledger are
+in [WATCH_TODAY.md](WATCH_TODAY.md). Each is sent with `send` on `/gm/peer` and
+also stored with `put` in its own DataItem, `/gm/nutri` (phone) and
+`/gm/intake` (watch), latest only. The phone sends `nutri` 500 ms after the view
+(ignoring `built`) changes, right after applying an `intake`, and on `hello`.
+The watch sends `intake` after every tap and when the phone is reachable again.
+Each device reads the other's DataItem on start and resume. Unlike `live`,
+`end`, `logged` and `hr`, these two never go stale when read from a DataItem.
 
 ## Ordering and conflicts
 

@@ -21,6 +21,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   final List<MealSlot> mealSlots = [...kDefaultMeals];
   final Set<Tracker> trackers = {...Tracker.values}..removeAll(kTrackersOffByDefault);
   final Map<String, Set<String>> supplementsTaken = {};
+  final List<String> watchOps = [];
   NutritionGoals nutritionGoals = const NutritionGoals();
   bool nutritionGoalsSet = false;
   NutritionGoals? restGoals;
@@ -766,6 +767,121 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       notifyListeners();
     }
     return n;
+  }
+
+  Map<String, dynamic> watchView() {
+    bool tracked(Tracker k) => nutritionBeta && trackerOn(k);
+    final today = todayDate();
+    final goals = goalsFor(today);
+    final supps = <Map<String, dynamic>>[];
+    if (tracked(Tracker.supplements)) {
+      for (final s in activeSupplements) {
+        final due = <String, bool>{};
+        for (var i = 0; i < 7; i++) {
+          final day = shiftDays(today, i);
+          if (s.dueOn(day)) due[_dk(day)] = supplementsTaken[_dk(day)]?.contains(s.id) ?? false;
+        }
+        if (due.isNotEmpty) supps.add({'id': s.id, 'name': s.name, 'dose': s.dose, 'due': due});
+      }
+    }
+    final shakes = <FoodItem>[];
+    if (tracked(Tracker.shake)) {
+      final items = shakeFoodItems;
+      shakes
+        ..addAll(items.where((f) => f.id == shakeFoodId))
+        ..addAll(items.where((f) => f.id != shakeFoodId));
+    }
+    final eaten = totalOn(today);
+    return {
+      'day': _dk(today),
+      'built': DateTime.now().millisecondsSinceEpoch,
+      'imperial': foodImperial,
+      'water': tracked(Tracker.water)
+          ? {'ml': waterOn(today), 'goal': goals.waterMl, 'glass': goals.glassMl, 'big': foodImperial ? 473 : 500}
+          : null,
+      'supps': supps,
+      'shakes': [
+        for (final f in shakes.take(4))
+          {'id': f.id, 'name': f.name, 'protein': f.macros.protein.toDouble(), 'kcal': f.macros.kcal.toDouble()},
+      ],
+      'fast': tracked(Tracker.fasting) ? {'start': fastStart?.millisecondsSinceEpoch, 'goalH': fastGoalHours} : null,
+      'weight': tracked(Tracker.weight) ? {'kg': latestBodyweight?.kg, 'lb': isLb} : null,
+      'totals': tracked(Tracker.calories)
+          ? {
+              'kcal': eaten.kcal.round(),
+              'kcalGoal': kcalBudgetOn(today),
+              'protein': eaten.protein.round(),
+              'proteinGoal': goals.protein,
+            }
+          : null,
+      'acked': watchOps.length > 100 ? watchOps.sublist(watchOps.length - 100) : [...watchOps],
+    };
+  }
+
+  /// Applies the watch's queued ops once each; returns the ids of [ops] now in the ledger.
+  List<String> applyWatchOps(List<Map<String, dynamic>> ops) {
+    final known = watchOps.toSet();
+    var fresh = false;
+    var suppChanged = false;
+    for (final op in ops) {
+      final id = op['id'];
+      if (id is! String || id.isEmpty || !known.add(id)) continue;
+      fresh = true;
+      watchOps.add(id);
+      if (_applyWatchOp(op)) suppChanged = true;
+    }
+    if (watchOps.length > 200) watchOps.removeRange(0, watchOps.length - 200);
+    final ledger = watchOps.toSet();
+    final acked = [for (final op in ops) if (op['id'] is String && ledger.contains(op['id'])) op['id'] as String];
+    if (!fresh) return acked;
+    if (suppChanged) syncSupplementReminder();
+    _persist();
+    notifyListeners();
+    return acked;
+  }
+
+  bool _watchDayOk(DateTime at) {
+    final today = todayDate();
+    final day = _dayKey(at);
+    return !day.isAfter(today) && today.difference(day).inDays <= 7;
+  }
+
+  /// Applies one op without saving; true when a supplement changed.
+  bool _applyWatchOp(Map<String, dynamic> op) {
+    final ms = (op['at'] as num?)?.toInt();
+    final at = ms == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(ms);
+    switch (op['t']) {
+      case 'water':
+        final ml = (op['ml'] as num?)?.toInt() ?? 0;
+        if (ml > 0 && _watchDayOk(at)) waterLog.add(WaterSip(at, ml.clamp(1, 5000)));
+      case 'supp':
+        final id = op['supp'];
+        final day = op['day'];
+        if (id is String && day is String && op['taken'] is bool) return _markSupplement(id, day, op['taken'] as bool);
+      case 'shake':
+        final food = op['food'] is String ? foodById(op['food'] as String) : null;
+        if (food != null && _watchDayOk(at)) {
+          foodLog.add(entryFor(food, meal: mealForHour(at.hour, mealSlots)).copyWith(at: at));
+        }
+      case 'fastStart':
+        if (fastStart == null) _beginFast(at);
+      case 'fastEnd':
+        if (fastStart != null) _finishFast(at);
+      case 'weight':
+        final kg = (op['kg'] as num?)?.toDouble();
+        if (kg != null && kg >= 20 && kg <= 400) _logWeight(kg, '', at);
+      case 'undo':
+        final addAt = (op['addAt'] as num?)?.toInt();
+        if (addAt == null) break;
+        if (op['of'] == 'water') {
+          final i = waterLog.indexWhere((w) => w.at.millisecondsSinceEpoch == addAt && w.ml == (op['ml'] as num?)?.toInt());
+          if (i >= 0) waterLog.removeAt(i);
+        } else if (op['of'] == 'shake') {
+          final i = foodLog.indexWhere((e) => e.at.millisecondsSinceEpoch == addAt && e.foodId == op['food']);
+          if (i >= 0) foodLog.removeAt(i);
+        }
+    }
+    return false;
   }
 
   List<WaterSip> waterSipsOn(DateTime day) {
@@ -1921,6 +2037,31 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     notifyListeners();
   }
 
+  bool _markSupplement(String id, String day, bool taken) {
+    final i = supplements.indexWhere((s) => s.id == id);
+    if (i < 0 || DateTime.tryParse(day) == null) return false;
+    final set = supplementsTaken[day];
+    if ((set?.contains(id) ?? false) == taken) return false;
+    if (taken) {
+      supplementsTaken.putIfAbsent(day, () => <String>{}).add(id);
+    } else {
+      set!.remove(id);
+      if (set.isEmpty) supplementsTaken.remove(day);
+    }
+    final s = supplements[i];
+    final stock = s.stock;
+    if (stock != null) supplements[i] = s.copyWith(stock: math.max(0.0, stock + (taken ? -s.perTake : s.perTake)));
+    return true;
+  }
+
+  /// Marks [id] taken or not on [day] (`yyyy-mm-dd`); stock moves like [toggleSupplement].
+  void setSupplementTaken(String id, String day, bool taken) {
+    if (!_markSupplement(id, day, taken)) return;
+    syncSupplementReminder();
+    _persist();
+    notifyListeners();
+  }
+
   void takeSupplementsOn(DateTime day, List<String> ids) {
     final key = _dk(day);
     final taken = supplementsTaken.putIfAbsent(key, () => <String>{});
@@ -2087,7 +2228,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     return last;
   }
 
-  void startFast({DateTime? at}) {
+  void _beginFast(DateTime? at) {
     final now = DateTime.now();
     var start = at ?? now;
     if (start.isAfter(now)) start = now;
@@ -2095,6 +2236,10 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (start.isBefore(floor)) start = floor;
     fastStart = start;
     _syncFast();
+  }
+
+  void startFast({DateTime? at}) {
+    _beginFast(at);
     _persist();
     notifyListeners();
   }
@@ -2104,10 +2249,13 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     startFast(at: at);
   }
 
-  FastRecord? endFast() {
+  FastRecord? _finishFast(DateTime? at) {
     final start = fastStart;
     if (start == null) return null;
-    final end = DateTime.now();
+    final now = DateTime.now();
+    var end = at ?? now;
+    if (end.isAfter(now)) end = now;
+    if (end.isBefore(start)) end = start;
     FastRecord? saved;
     if (end.difference(start).inMinutes >= 10) {
       saved = FastRecord(start, end, fastGoalHours);
@@ -2115,6 +2263,12 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     fastStart = null;
     _syncFast();
+    return saved;
+  }
+
+  FastRecord? endFast({DateTime? at}) {
+    if (fastStart == null) return null;
+    final saved = _finishFast(at);
     _persist();
     notifyListeners();
     return saved;
@@ -2273,6 +2427,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
         'water': waterLog.map((w) => w.toJson()).toList(),
         'supps': supplements.map((s) => s.toJson()).toList(),
         'taken': supplementsTaken.map((k, v) => MapEntry(k, v.toList())),
+        if (watchOps.isNotEmpty) 'watchOps': watchOps,
         'goals': nutritionGoals.toJson(),
         'goalsSet': nutritionGoalsSet,
         if (restGoals != null) 'rest': restGoals!.toJson(),
@@ -2352,6 +2507,10 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
         if (ids.isNotEmpty) supplementsTaken[k] = ids;
       });
     }
+    final ledger = [for (final id in (j?['watchOps'] as List?) ?? const []) if (id is String) id];
+    watchOps
+      ..clear()
+      ..addAll(ledger.length > 200 ? ledger.sublist(ledger.length - 200) : ledger);
     nutritionGoals = NutritionGoals.fromJson((j?['goals'] as Map?)?.cast<String, dynamic>());
     nutritionGoalsSet = j?['goalsSet'] as bool? ?? false;
     final rest = j?['rest'];

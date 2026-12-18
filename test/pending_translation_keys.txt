@@ -466,3 +466,9 @@ distanceBySteps
 distanceByWatch
 foodMetric
 foodMetricHint
+wearToday
+wearTodayEmpty
+wearTodayStale
+wearWaterGlass
+wearWaterBig
+wearNoWorkouts

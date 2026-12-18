@@ -3728,5 +3728,11 @@
   "distanceBySteps": "From your steps",
   "distanceByWatch": "From the watch sensors",
   "foodMetric": "Metric food units",
-  "foodMetricHint": "Food in g or ml and water in liters, even when weights are in lb."
+  "foodMetricHint": "Food in g or ml and water in liters, even when weights are in lb.",
+  "wearToday": "Today",
+  "wearTodayEmpty": "Open GymMane on your phone to load today.",
+  "wearTodayStale": "Old data. Open the phone app to refresh.",
+  "wearWaterGlass": "+ glass",
+  "wearWaterBig": "+ big",
+  "wearNoWorkouts": "No workouts yet"
 }

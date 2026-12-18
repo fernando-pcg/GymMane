@@ -14,15 +14,42 @@ import 'wear_shell.dart';
 Future<void> showWearWeightPicker(BuildContext context, int exIdx, int setIdx) {
   final set = fit.session?.exercises[exIdx].sets[setIdx];
   if (set == null) return Future.value();
-  return Navigator.of(context).push(PageRouteBuilder<void>(
-    opaque: true,
-    transitionDuration: const Duration(milliseconds: 260),
-    reverseTransitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (_, _, _) => WearWeightPicker(
+  return _pushPicker(
+    context,
+    WearWeightPicker(
       shown: fit.toDisplayWeight(set.weight),
       lb: fit.isLb,
       onPick: (v) => fit.setSessionWeight(exIdx, setIdx, fit.fromDisplayWeight(v)),
     ),
+  );
+}
+
+/// Body weight in tenths. [shownKg] is the last weight in kg; [onPick] gets kg.
+Future<void> showWearBodyWeightPicker(
+  BuildContext context, {
+  required double shownKg,
+  required bool lb,
+  required ValueChanged<double> onPick,
+}) {
+  return _pushPicker(
+    context,
+    WearWeightPicker(
+      shown: lb ? shownKg * _lbPerKg : shownKg,
+      lb: lb,
+      parts: WearWeightPicker.tenths,
+      onPick: (v) => onPick(lb ? v / _lbPerKg : v),
+    ),
+  );
+}
+
+const _lbPerKg = 2.20462;
+
+Future<void> _pushPicker(BuildContext context, Widget picker) {
+  return Navigator.of(context).push(PageRouteBuilder<void>(
+    opaque: true,
+    transitionDuration: const Duration(milliseconds: 260),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (_, _, _) => picker,
     transitionsBuilder: (_, a, _, child) {
       final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
       return FadeTransition(
@@ -34,20 +61,26 @@ Future<void> showWearWeightPicker(BuildContext context, int exIdx, int setIdx) {
 }
 
 class WearWeightPicker extends StatefulWidget {
-  const WearWeightPicker({super.key, required this.shown, required this.lb, required this.onPick});
+  const WearWeightPicker({super.key, required this.shown, required this.lb, required this.onPick, this.parts});
 
   final double shown;
   final bool lb;
   final ValueChanged<double> onPick;
 
+  /// Hundredths the second wheel offers; null keeps the workout steps.
+  final List<int>? parts;
+
   static const maxWhole = 500;
 
-  static List<int> partsFor(bool lb) => lb ? const [0, 50] : const [0, 25, 50, 75];
+  static const tenths = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90];
+
+  static List<int> partsFor(bool lb, [List<int>? custom]) =>
+      custom ?? (lb ? const [0, 50] : const [0, 25, 50, 75]);
 
   static double valueOf(int whole, int part) => whole + part / 100;
 
-  static (int, int) split(double shown, bool lb) {
-    final parts = partsFor(lb);
+  static (int, int) split(double shown, bool lb, [List<int>? custom]) {
+    final parts = partsFor(lb, custom);
     final step = 100 ~/ parts.length;
     final cents = (shown.clamp(0, maxWhole + 0.99) * 100).round();
     var whole = cents ~/ 100;
@@ -64,7 +97,7 @@ class WearWeightPicker extends StatefulWidget {
 }
 
 class _WearWeightPickerState extends State<WearWeightPicker> {
-  late final List<int> _parts = WearWeightPicker.partsFor(widget.lb);
+  late final List<int> _parts = WearWeightPicker.partsFor(widget.lb, widget.parts);
   late final FixedExtentScrollController _whole;
   late final FixedExtentScrollController _part;
   late FixedExtentScrollController _active;
@@ -73,7 +106,7 @@ class _WearWeightPickerState extends State<WearWeightPicker> {
   @override
   void initState() {
     super.initState();
-    final (w, p) = WearWeightPicker.split(widget.shown, widget.lb);
+    final (w, p) = WearWeightPicker.split(widget.shown, widget.lb, widget.parts);
     _whole = FixedExtentScrollController(initialItem: w);
     _part = FixedExtentScrollController(initialItem: p);
     _active = _whole;
@@ -106,6 +139,10 @@ class _WearWeightPickerState extends State<WearWeightPicker> {
       c.animateToItem(c.selectedItem, duration: const Duration(milliseconds: 160), curve: Curves.easeOutCubic);
     });
   }
+
+  String _partLabel(int i) => widget.parts == WearWeightPicker.tenths
+      ? '${_parts[i] ~/ 10}'
+      : _parts[i].toString().padLeft(2, '0');
 
   double get _value => WearWeightPicker.valueOf(
         _whole.hasClients ? _whole.selectedItem.clamp(0, WearWeightPicker.maxWhole) : 0,
@@ -181,7 +218,7 @@ class _WearWeightPickerState extends State<WearWeightPicker> {
                   child: Text(decimalSeparator,
                       style: AppTheme.f(24, weight: FontWeight.w800, color: gc.textSecondary)),
                 ),
-                _wheel(gc, _part, _parts.length, (i) => _parts[i].toString().padLeft(2, '0'), 58),
+                _wheel(gc, _part, _parts.length, _partLabel, 58),
               ]),
             ),
             const SizedBox(height: 10),

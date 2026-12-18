@@ -36,9 +36,11 @@ updates its row in this table.
 | 19 | Workout step counter on the watch and the phone | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 20 | "Finish automatically" setting (manual finish) | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 21 | Fix: heart rate and steps no longer reset when the other device changes the workout | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
-| 22 | Metric food units with weights in lb (food in g or ml, water in liters) | [#4](https://github.com/fernando-pcg/GymMane-Plus/pull/4) | — | pending |
-| 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | — | pending |
-| 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | — | — |
+| 22 | Metric food units with weights in lb (food in g or ml, water in liters) | [#4](https://github.com/fernando-pcg/GymMane-Plus/pull/4) | ✓ | pending |
+| 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | ✓ | pending |
+| 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | ✓ | — |
+| 25 | Today panel on the watch: water, supplements, shakes, fasting, body weight, kcal and protein, logged offline and synced to the phone | pending | pending | pending |
+| 26 | Progress on the watch: recovery, this week and recent workouts | pending | pending | pending |
 
 ## Details
 
@@ -242,3 +244,22 @@ updates its row in this table.
   request exists. Only `main` publishes a release (a manual run on another
   branch no longer does).
 
+### 25. Today panel on the watch
+- The watch home only started workouts. A new **Today** screen logs the
+  day's routine items from the wrist: water (+ glass, + big bottle, undo),
+  the supplements due today (tap to mark taken), protein shakes, fasting
+  (start and end) and body weight, and shows today's kcal and protein
+  against the goals. The home shows a one-line summary (water, supplements).
+- Only the parts turned on in the phone's nutrition trackers are shown.
+- The phone owns the data. It sends the watch a small view of today; every
+  tap on the watch becomes an op in a durable queue, shown at once and sent
+  to the phone, which applies each op once (by id) and acknowledges it in
+  the next view. It works offline: the queue waits until the phone is back.
+  Contract in [WATCH_TODAY.md](WATCH_TODAY.md), messages in
+  [PEER_SYNC.md](PEER_SYNC.md).
+
+### 26. Progress on the watch
+- A new **Progress** screen on the watch: overall recovery with the muscles
+  still recovering and the hours left, this week's training days and PRs,
+  and the last five workouts (duration, sets, kcal). Read-only, from the
+  workouts the watch already has.

@@ -11,6 +11,7 @@ import '../models/heart_summary.dart';
 import '../state/fit_state.dart';
 import 'heart_rate.dart';
 import 'motion.dart';
+import 'watch_today.dart';
 
 class PeerLink with WidgetsBindingObserver {
   PeerLink._();
@@ -20,6 +21,8 @@ class PeerLink with WidgetsBindingObserver {
   static const _channel = MethodChannel('gymmane/peer');
   static const _msgPath = '/gm/peer';
   static const _livePath = '/gm/live';
+  static const _nutriPath = '/gm/nutri';
+  static const _intakePath = '/gm/intake';
   static const _devKey = 'gm_peer_dev';
   static const _staleMs = 6 * 60 * 60 * 1000;
   static const _loggedWindowMs = 2 * 60 * 1000;
@@ -39,6 +42,9 @@ class PeerLink with WidgetsBindingObserver {
   String? _lastKey;
   String? _openLid;
   Timer? _debounce;
+
+  String? _nutriKey;
+  Timer? _nutriDebounce;
 
   String? _loggedLid;
   String? _loggedKey;
@@ -90,6 +96,17 @@ class PeerLink with WidgetsBindingObserver {
     if (copy.containsKey('countdownMs')) copy['countdownMs'] = true;
     return jsonEncode(copy);
   }
+
+  /// The phone's view of today without `built`, so a rebuild alone sends nothing.
+  @visibleForTesting
+  static String nutriKey(Map<String, dynamic> view) => jsonEncode(Map<String, dynamic>.from(view)..remove('built'));
+
+  @visibleForTesting
+  static bool isItemPath(String? path) => path == _livePath || path == _nutriPath || path == _intakePath;
+
+  /// Only workout messages go stale; `nutri` and `intake` are always the latest state.
+  @visibleForTesting
+  static bool goesStale(String? kind) => kind == 'live' || kind == 'end' || kind == 'logged' || kind == 'hr';
 
   @visibleForTesting
   static int feedHeart(HeartRate target, Map<String, dynamic> message) {
@@ -145,6 +162,7 @@ class PeerLink with WidgetsBindingObserver {
 
     if (_watch) {
       HeartRate.instance.onSample = _bufferSample;
+      WatchToday.instance.onPublish = _publishIntake;
       Timer.periodic(const Duration(seconds: 2), (_) => _flushHeart());
     } else {
       Timer.periodic(const Duration(seconds: 5), (_) => _checkHeartLost());
@@ -154,6 +172,7 @@ class PeerLink with WidgetsBindingObserver {
     await _readPending();
     await _readItems();
     _hello();
+    _republish();
     _onFit();
   }
 
@@ -166,7 +185,9 @@ class PeerLink with WidgetsBindingObserver {
   Future<void> _resume() async {
     await _refreshPeers();
     _hello();
+    _republish();
     await _readPending();
+    await _readItems(live: false);
   }
 
   Future<void> _refreshPeers() async {
@@ -180,18 +201,20 @@ class PeerLink with WidgetsBindingObserver {
     try {
       final list = await _channel.invokeMethod<List<Object?>>('pending');
       for (final entry in list ?? const <Object?>[]) {
-        if (entry is Map) _raw(entry['data'] as String?, item: entry['path'] == _livePath);
+        if (entry is Map) _raw(entry['data'] as String?, item: isItemPath(entry['path'] as String?));
       }
     } catch (_) {}
   }
 
-  Future<void> _readItems() async {
-    try {
-      final list = await _channel.invokeMethod<List<Object?>>('items', {'path': _livePath});
-      for (final data in list ?? const <Object?>[]) {
-        if (data is String) _raw(data, item: true);
-      }
-    } catch (_) {}
+  Future<void> _readItems({bool live = true}) async {
+    for (final path in [if (live) _livePath, _watch ? _nutriPath : _intakePath]) {
+      try {
+        final list = await _channel.invokeMethod<List<Object?>>('items', {'path': path});
+        for (final data in list ?? const <Object?>[]) {
+          if (data is String) _raw(data, item: true);
+        }
+      } catch (_) {}
+    }
   }
 
   Future<dynamic> _onCall(MethodCall call) async {
@@ -203,7 +226,10 @@ class PeerLink with WidgetsBindingObserver {
     } else if (call.method == 'peers') {
       final was = connected.value;
       connected.value = ((args as num?) ?? 0) > 0;
-      if (connected.value && !was) _hello();
+      if (connected.value && !was) {
+        _hello();
+        _republish();
+      }
     }
     return null;
   }
@@ -219,8 +245,8 @@ class PeerLink with WidgetsBindingObserver {
     unawaited(_invoke('send', {'path': _msgPath, 'data': data}));
   }
 
-  void _store(String data) {
-    unawaited(_invoke('put', {'path': _livePath, 'data': data}));
+  void _store(String data, [String path = _livePath]) {
+    unawaited(_invoke('put', {'path': path, 'data': data}));
   }
 
   Future<void> _invoke(String method, Map<String, String> args) async {
@@ -233,8 +259,63 @@ class PeerLink with WidgetsBindingObserver {
     _post(jsonEncode(_base('hello', fit.session?.liveId)));
   }
 
+  void _watchNutri() {
+    if (_watch || _applying) return;
+    final key = nutriKey(fit.watchView());
+    if (key == _nutriKey) return;
+    _nutriKey = key;
+    _nutriDebounce?.cancel();
+    _nutriDebounce = Timer(const Duration(milliseconds: 500), _emitNutri);
+  }
+
+  void _emitNutri() {
+    if (_watch || !_ready) return;
+    _nutriDebounce?.cancel();
+    final view = fit.watchView();
+    _nutriKey = nutriKey(view);
+    final data = jsonEncode(_base('nutri', null, bump: true)..['view'] = view);
+    _post(data);
+    _store(data, _nutriPath);
+  }
+
+  void _publishIntake(List<Map<String, dynamic>> ops) {
+    if (!_ready || !_watch) return;
+    final data = jsonEncode(_base('intake', null, bump: true)..['ops'] = ops);
+    _post(data);
+    _store(data, _intakePath);
+  }
+
+  void _republish() {
+    if (!_watch) return;
+    final ops = WatchToday.instance.pending;
+    if (ops.isNotEmpty) _publishIntake(ops);
+  }
+
+  void _onIntake(Map<String, dynamic> m) {
+    if (_watch) return;
+    final raw = m['ops'];
+    final ops = [
+      if (raw is List)
+        for (final op in raw)
+          if (op is Map) Map<String, dynamic>.from(op),
+    ];
+    _applying = true;
+    try {
+      fit.applyWatchOps(ops);
+    } finally {
+      _applying = false;
+    }
+    _emitNutri();
+  }
+
+  void _onNutri(Map<String, dynamic> m) {
+    final view = m['view'];
+    if (_watch && view is Map) WatchToday.instance.applyView(Map<String, dynamic>.from(view));
+  }
+
   void _onFit() {
     if (!_ready) return;
+    _watchNutri();
     final s = fit.session;
     final lid = s?.liveId;
     final open = s != null && lid != null && !s.complete;
@@ -318,14 +399,23 @@ class PeerLink with WidgetsBindingObserver {
     if (version is num && version != 1) return;
     final rev = (m['rev'] as num?)?.toInt() ?? 0;
     final at = (m['at'] as num?)?.toInt() ?? 0;
-    if (item && _now - at > _staleMs) return;
-    if (rev > _rev) _rev = rev;
     final kind = m['kind'] as String?;
+    if (item && goesStale(kind) && _now - at > _staleMs) return;
+    if (rev > _rev) _rev = rev;
     final lid = m['lid'] as String?;
     if (kind == 'hr') {
       _onHeart(m);
     } else if (kind == 'hello') {
       if (fit.peerSnapshot() != null) _emitLive();
+      if (_watch) {
+        _republish();
+      } else {
+        _emitNutri();
+      }
+    } else if (kind == 'nutri') {
+      _onNutri(m);
+    } else if (kind == 'intake') {
+      _onIntake(m);
     } else if (kind == 'live' && lid != null) {
       _onLive(m, lid, rev, dev, at);
     } else if (kind == 'end' && lid != null) {

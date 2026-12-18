@@ -14,12 +14,15 @@ import '../services/motion.dart';
 import '../services/peer_link.dart';
 import '../services/screen_awake.dart';
 import '../services/watch_link.dart';
+import '../services/watch_today.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/timer_panel.dart';
 import '../widgets/ui_kit.dart' show sentenceCase;
+import 'wear_progress.dart';
 import 'wear_sync.dart';
+import 'wear_today.dart';
 import 'wear_weight_picker.dart';
 
 class WearRotary {
@@ -183,6 +186,8 @@ class _WearShellState extends State<WearShell> with WidgetsBindingObserver {
         }
       case 'routines':
       case 'settings':
+      case 'wearToday':
+      case 'wearProgress':
         fit.popRoute();
       default:
         await SystemNavigator.pop();
@@ -260,6 +265,10 @@ class _WearShellState extends State<WearShell> with WidgetsBindingObserver {
         return WearRoutines();
       case 'settings':
         return WearSettings();
+      case 'wearToday':
+        return const WearToday();
+      case 'wearProgress':
+        return const WearProgress();
       default:
         return WearHome();
     }
@@ -510,6 +519,34 @@ class WearHome extends StatelessWidget {
         ),
       ],
       const SizedBox(height: 8),
+      WearButton(
+        label: t.wearToday,
+        icon: PhosphorIconsRegular.drop,
+        onTap: () => fit.pushRoute('wearToday'),
+      ),
+      ListenableBuilder(
+        listenable: WatchToday.instance,
+        builder: (context, _) {
+          final summary = wearTodaySummary();
+          if (summary == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Center(
+              child: Text(summary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textSecondary)),
+            ),
+          );
+        },
+      ),
+      const SizedBox(height: 8),
+      WearButton(
+        label: t.progress,
+        icon: PhosphorIconsRegular.chartLineUp,
+        onTap: () => fit.pushRoute('wearProgress'),
+      ),
+      const SizedBox(height: 8),
       WearButton(label: t.routines, icon: PhosphorIconsRegular.listBullets, onTap: fit.goRoutines),
       const SizedBox(height: 8),
       WearButton(label: t.settings, icon: PhosphorIconsRegular.gearSix, onTap: () => fit.pushRoute('settings')),
@@ -731,6 +768,7 @@ class WearButton extends StatelessWidget {
     this.height = 48,
     this.icon,
     this.color,
+    this.keepCase = false,
   });
 
   final String label;
@@ -739,6 +777,9 @@ class WearButton extends StatelessWidget {
   final double height;
   final IconData? icon;
   final Color? color;
+
+  /// Shows the label as given (amounts and units, names typed by the user).
+  final bool keepCase;
 
   @override
   Widget build(BuildContext context) {
@@ -772,7 +813,7 @@ class WearButton extends StatelessWidget {
                   Icon(icon, size: 15, color: fg),
                   const SizedBox(width: 7),
                 ],
-                Text(_cap(label),
+                Text(keepCase ? label : _cap(label),
                     maxLines: 1, style: AppTheme.f(14, weight: FontWeight.w700, color: fg)),
               ]),
             ),
