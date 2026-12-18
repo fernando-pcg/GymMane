@@ -77,6 +77,25 @@ void main() {
     expect(snap['elapsed'], 100, reason: 'the original is not modified');
   });
 
+  test('the start countdown takes the lag before the workout clock', () {
+    final snap = {'lid': 'a', 'elapsed': 0, 'paused': false, 'restLeft': null, 'countdownMs': 4000};
+    final early = PeerLink.rebase(snap, 1500);
+    expect(early['countdownMs'], 2500);
+    expect(early['elapsed'], 0, reason: 'the clock waits for the countdown');
+    final over = PeerLink.rebase(snap, 7000);
+    expect(over.containsKey('countdownMs'), isFalse);
+    expect(over['elapsed'], 3, reason: 'only the time after the countdown counts');
+    expect(snap['countdownMs'], 4000, reason: 'the original is not modified');
+  });
+
+  test('outbound key changes when a countdown starts or ends, not as it ticks', () {
+    final a = {'lid': 'x', 'elapsed': 0, 'paused': false, 'countdownMs': 4800};
+    final b = {'lid': 'x', 'elapsed': 0, 'paused': false, 'countdownMs': 3100};
+    final c = {'lid': 'x', 'elapsed': 0, 'paused': false};
+    expect(PeerLink.outboundKey(a), PeerLink.outboundKey(b));
+    expect(PeerLink.outboundKey(b), isNot(PeerLink.outboundKey(c)));
+  });
+
   test('the watch steps in an hr message feed the peer motion', () {
     final motion = Motion.peer..reset();
     expect(PeerLink.feedMotion(motion, {'kind': 'hr'}), isFalse);

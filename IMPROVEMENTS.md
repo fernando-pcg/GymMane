@@ -37,6 +37,7 @@ updates its row in this table.
 | 20 | "Finish automatically" setting (manual finish) | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 21 | Fix: heart rate and steps no longer reset when the other device changes the workout | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 22 | Metric food units with weights in lb (food in g or ml, water in liters) | this PR | — | pending |
+| 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | this PR | — | pending |
 
 ## Details
 
@@ -222,4 +223,15 @@ updates its row in this table.
   the glass size, the quick-add chips and the custom amount. A drink's water
   per serving stays in ml, like the rest of the food.
 - Turning the switch off brings back oz / fl oz.
+
+### 23. Shared start countdown
+- Reported on the devices: starting on the phone showed the 5 s countdown,
+  but the watch started its clock at once, so the two were 5 s apart until
+  the next change.
+- The live snapshot now carries the countdown's time left (`countdownMs`).
+  The other device runs the same countdown, and the message age is taken
+  from it before the workout clock. Details in [PEER_SYNC.md](PEER_SYNC.md).
+- The watch shows "Get ready N" in the session header during the countdown;
+  a tap starts the workout now, like the phone's full-screen countdown.
+  Skipping on either device starts both.
 

@@ -58,7 +58,20 @@ class PeerLink with WidgetsBindingObserver {
   static Map<String, dynamic> rebase(Map<String, dynamic> snap, int lagMs) {
     final out = Map<String, dynamic>.from(snap);
     if (out['paused'] == true) return out;
-    final lag = (lagMs / 1000).round().clamp(0, 6 * 60 * 60);
+    var lagLeft = lagMs.clamp(0, 6 * 60 * 60 * 1000);
+    // The start countdown takes the lag first: the workout clock only runs
+    // once it has ended.
+    final countdown = out['countdownMs'];
+    if (countdown is num && countdown > 0) {
+      final left = countdown.toInt() - lagLeft;
+      if (left > 0) {
+        out['countdownMs'] = left;
+        return out;
+      }
+      out.remove('countdownMs');
+      lagLeft = -left;
+    }
+    final lag = (lagLeft / 1000).round();
     final elapsed = out['elapsed'];
     if (elapsed is num) out['elapsed'] = elapsed.toInt() + lag;
     final rest = out['restLeft'];
@@ -72,6 +85,9 @@ class PeerLink with WidgetsBindingObserver {
   @visibleForTesting
   static String outboundKey(Map<String, dynamic> snap) {
     final copy = Map<String, dynamic>.from(snap)..remove('elapsed');
+    // The countdown's time left changes all the time; only whether one is
+    // running is worth a new message.
+    if (copy.containsKey('countdownMs')) copy['countdownMs'] = true;
     return jsonEncode(copy);
   }
 
