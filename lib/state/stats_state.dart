@@ -45,10 +45,17 @@ mixin StatsState on FitCore, ToolsState, LibraryState, SettingsState, TimelineSt
     return sorted.map((e) => e.kg).toList();
   }
 
-  void addBodyweight(double kg, {String note = ''}) {
-    bodyweight.add(BodyweightEntry(DateTime.now(), _round3(kg), note: note.trim()));
+  void _logWeight(double kg, String note, DateTime? at) {
+    final date = at ?? DateTime.now();
+    final newest = latestBodyweight;
+    bodyweight.add(BodyweightEntry(date, _round3(kg), note: note.trim()));
+    if (newest != null && date.isBefore(newest.date)) return;
     profile.weightKg = _round3(kg);
     _seedCalculatorsFromProfile();
+  }
+
+  void addBodyweight(double kg, {String note = '', DateTime? at}) {
+    _logWeight(kg, note, at);
     _persist();
     notifyListeners();
   }
