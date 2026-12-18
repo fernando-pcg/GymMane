@@ -330,6 +330,23 @@ void main() {
     await _settle(tester);
   });
 
+  testWidgets('the watch shows the start countdown and a tap starts now', (tester) async {
+    _push();
+    fit.startRoutine(fit.routines.first);
+    await _pump(tester);
+    expect(fit.countingDown, isTrue);
+    final header = find.textContaining(t.countdownReady);
+    expect(header, findsOneWidget);
+
+    await tester.tap(header);
+    await tester.pump();
+    expect(fit.countingDown, isFalse);
+    expect(find.textContaining(t.countdownReady), findsNothing);
+    expect(find.text(fit.elapsedLabel), findsWidgets);
+    fit.saveAndExit();
+    await _settle(tester);
+  });
+
   testWidgets('backing out parks the workout and home offers to continue', (tester) async {
     _push();
     fit.startRoutine(fit.routines.first);

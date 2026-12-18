@@ -939,6 +939,14 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     return until != null && session != null && DateTime.now().isBefore(until);
   }
 
+  /// Whole seconds left in the start countdown, 0 when none is running.
+  int get countdownLeft {
+    final until = countdownUntil;
+    if (until == null || session == null) return 0;
+    final ms = until.difference(DateTime.now()).inMilliseconds;
+    return ms <= 0 ? 0 : (ms / 1000).ceil();
+  }
+
   void endCountdown() {
     final until = countdownUntil;
     if (until == null) return;
@@ -2986,12 +2994,16 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     final s = session;
     if (s == null || s.complete || s.manual) return null;
     s.liveId ??= _newLiveId();
+    final until = countdownUntil;
+    final countdownMs = until == null || sessionPaused ? 0 : until.difference(DateTime.now()).inMilliseconds;
     return {
       'lid': s.liveId,
       'session': s.toJson(),
       'elapsed': sessionElapsed,
       'paused': sessionPaused,
       'restLeft': s.restRemaining,
+      // The start countdown still running, so the other device waits too.
+      if (countdownMs > 0) 'countdownMs': countdownMs,
     };
   }
 
@@ -3009,6 +3021,7 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     final elapsed = (snap['elapsed'] as num?)?.toInt() ?? 0;
     final paused = snap['paused'] == true;
     final restLeft = (snap['restLeft'] as num?)?.toInt();
+    final countdownMs = paused ? 0 : (snap['countdownMs'] as num?)?.toInt() ?? 0;
     _restTimer?.cancel();
     _advanceTimer?.cancel();
     _holdTimer?.cancel();
@@ -3017,7 +3030,12 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     holdEx = -1;
     holdSet = -1;
     RestAlarm.instance.cancel();
-    countdownUntil = null;
+    final until = countdownMs > 0 ? DateTime.now().add(Duration(milliseconds: countdownMs)) : null;
+    final shown = countdownUntil;
+    // Keeps the countdown already on screen when the new end is about the
+    // same, so the phone's countdown doesn't start its animation again.
+    countdownUntil =
+        until != null && shown != null && until.difference(shown).inMilliseconds.abs() < 300 ? shown : until;
     session = incoming;
     _elapsedBefore = elapsed;
     sessionPaused = paused;
@@ -3025,7 +3043,7 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
       _runningSince = null;
       _sessionTimer?.cancel();
     } else {
-      _startTicking(from: DateTime.now());
+      _startTicking(from: countdownUntil ?? DateTime.now());
     }
     if (!paused && restLeft != null && restLeft > 0) {
       restTotal = math.max(restTotal, restLeft);

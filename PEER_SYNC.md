@@ -55,11 +55,21 @@ Every message: `{"v": 1, "kind": ..., "dev": <device id>, "rev": <int>, "at": <e
 | `hr` | `s`: `[[epoch ms, bpm], ...]` new samples, `kcal`: double or absent | watch | `HeartRate.peer` gets the samples and the watch kcal |
 | `hello` | — | either, on start/resume | the receiver answers with `live` if it has an open session |
 
-`snap` = `{"lid", "session": WorkoutSession.toJson(), "elapsed": seconds, "paused": bool, "restLeft": seconds or null}`.
-Times are relative (`elapsed`, `restLeft`), so clock skew between devices does
+`snap` = `{"lid", "session": WorkoutSession.toJson(), "elapsed": seconds, "paused": bool, "restLeft": seconds or null, "countdownMs": ms (only while the start countdown runs)}`.
+Times are relative (`elapsed`, `restLeft`, `countdownMs`), so clock skew between devices does
 not matter; the receiver adds the message age (`now - at`) to `elapsed` and
 subtracts it from `restLeft` (unless paused) before applying, so a snapshot
 read late from the DataItem is still on time.
+
+**Start countdown.** While the 5 s start countdown runs, the workout clock
+has not started (`elapsed` is 0), so the snapshot carries `countdownMs`, the
+time left. The message age is taken from the countdown first; only what is
+left over after it ends is added to `elapsed`. The receiver then runs the
+same countdown: the phone shows its full-screen countdown, the watch shows
+"Get ready N" in the session header, and a tap on either starts the workout
+now. Ending or skipping it sends a new snapshot without `countdownMs`, so the
+other device starts too. The outbound key counts `countdownMs` only as
+running or not, so its ticking value does not send messages.
 
 Every `live` and `end` message is also stored in the `/gm/live` DataItem, so
 a device that joins late (app closed, screen off, out of range) reads the

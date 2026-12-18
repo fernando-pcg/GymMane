@@ -40,6 +40,34 @@ void main() {
     expect(snap['paused'], isFalse);
   });
 
+  test('the start countdown travels with the snapshot and holds the clock', () {
+    fit.startCountdown = true;
+    _start();
+    final snap = fit.peerSnapshot()!;
+    expect(snap['countdownMs'], inInclusiveRange(4000, 5000));
+    final copy = {...snap, 'session': Map<String, dynamic>.from(snap['session'] as Map)};
+    fit.saveAndExit();
+
+    expect(fit.applyPeerSnapshot(copy), isTrue);
+    expect(fit.countingDown, isTrue, reason: 'the other device waits too');
+    expect(fit.countdownLeft, inInclusiveRange(4, 5));
+    expect(fit.sessionElapsed, 0);
+
+    final started = fit.peerSnapshot()!..remove('countdownMs');
+    started['elapsed'] = 2;
+    expect(fit.applyPeerSnapshot(started), isTrue);
+    expect(fit.countingDown, isFalse, reason: 'skipped or ended on the other device');
+    expect(fit.countdownLeft, 0);
+    expect(fit.sessionElapsed, inInclusiveRange(2, 3));
+  });
+
+  test('a paused session sends no countdown', () {
+    fit.startCountdown = true;
+    _start();
+    fit.toggleSessionPause();
+    expect(fit.peerSnapshot()!.containsKey('countdownMs'), isFalse);
+  });
+
   test('there is no snapshot without an open session', () {
     expect(fit.peerSnapshot(), isNull);
   });

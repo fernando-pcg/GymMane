@@ -1230,15 +1230,18 @@ class WearSession extends StatelessWidget {
     final pending = ex == null ? -1 : ex.sets.indexWhere((st) => !st.done);
     final resting = s.restRemaining != null;
     final holding = fit.holding && fit.holdEx == exIdx;
+    // The start countdown, also when it began on the phone: shown in the
+    // header, and a tap starts the workout now.
+    final countdown = fit.countdownLeft;
 
     return WearPage(children: [
       Center(
         child: Semantics(
           button: true,
-          label: fit.sessionPaused ? t.resumeWorkout : t.pauseWorkout,
+          label: countdown > 0 ? t.countdownSkip : (fit.sessionPaused ? t.resumeWorkout : t.pauseWorkout),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: fit.toggleSessionPause,
+            onTap: countdown > 0 ? fit.endCountdown : fit.toggleSessionPause,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
               // Scales down instead of overflowing when the heart rate and
@@ -1254,12 +1257,19 @@ class WearSession extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 7),
                     decoration: BoxDecoration(color: gc.textTertiary, shape: BoxShape.circle),
                   ),
-                  Icon(fit.sessionPaused ? PhosphorIconsFill.play : PhosphorIconsFill.pause,
-                      size: 10, color: fit.sessionPaused ? gc.warn : gc.textTertiary),
-                  const SizedBox(width: 4),
-                  Text(fit.elapsedLabel,
-                      style: AppTheme.f(12,
-                          weight: FontWeight.w700, color: fit.sessionPaused ? gc.warn : gc.textSecondary)),
+                  if (countdown > 0) ...[
+                    Icon(PhosphorIconsFill.timer, size: 10, color: gc.brass),
+                    const SizedBox(width: 4),
+                    Text('${t.countdownReady} $countdown',
+                        style: AppTheme.f(12, weight: FontWeight.w800, color: gc.brass)),
+                  ] else ...[
+                    Icon(fit.sessionPaused ? PhosphorIconsFill.play : PhosphorIconsFill.pause,
+                        size: 10, color: fit.sessionPaused ? gc.warn : gc.textTertiary),
+                    const SizedBox(width: 4),
+                    Text(fit.elapsedLabel,
+                        style: AppTheme.f(12,
+                            weight: FontWeight.w700, color: fit.sessionPaused ? gc.warn : gc.textSecondary)),
+                  ],
                   const _WearBpm(),
                 ]),
               ),

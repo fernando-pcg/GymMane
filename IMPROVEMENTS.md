@@ -36,7 +36,9 @@ updates its row in this table.
 | 19 | Workout step counter on the watch and the phone | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 20 | "Finish automatically" setting (manual finish) | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 21 | Fix: heart rate and steps no longer reset when the other device changes the workout | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
-| 22 | Metric food units with weights in lb (food in g or ml, water in liters) | this PR | — | pending |
+| 22 | Metric food units with weights in lb (food in g or ml, water in liters) | [#4](https://github.com/fernando-pcg/GymMane-Plus/pull/4) | — | pending |
+| 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | — | pending |
+| 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | — | — |
 
 ## Details
 
@@ -222,4 +224,21 @@ updates its row in this table.
   the glass size, the quick-add chips and the custom amount. A drink's water
   per serving stays in ml, like the rest of the food.
 - Turning the switch off brings back oz / fl oz.
+
+### 23. Shared start countdown
+- Reported on the devices: starting on the phone showed the 5 s countdown,
+  but the watch started its clock at once, so the two were 5 s apart until
+  the next change.
+- The live snapshot now carries the countdown's time left (`countdownMs`).
+  The other device runs the same countdown, and the message age is taken
+  from it before the workout clock. Details in [PEER_SYNC.md](PEER_SYNC.md).
+- The watch shows "Get ready N" in the session header during the countdown;
+  a tap starts the workout now, like the phone's full-screen countdown.
+  Skipping on either device starts both.
+
+### 24. CI on feature branches
+- `build-fork.yml` also runs on pushes to `feat/**` and `fix/**` branches:
+  analyze, tests and APK artifacts, so a branch is checked before any pull
+  request exists. Only `main` publishes a release (a manual run on another
+  branch no longer does).
 
