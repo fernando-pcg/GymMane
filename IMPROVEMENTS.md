@@ -36,9 +36,9 @@ updates its row in this table.
 | 19 | Workout step counter on the watch and the phone | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 20 | "Finish automatically" setting (manual finish) | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 21 | Fix: heart rate and steps no longer reset when the other device changes the workout | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
-| 22 | Metric food units with weights in lb (food in g or ml, water in liters) | this PR | — | pending |
-| 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | this PR | — | pending |
-| 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | this PR | — | — |
+| 22 | Metric food units with weights in lb (food in g or ml, water in liters) | [#4](https://github.com/fernando-pcg/GymMane-Plus/pull/4) | — | pending |
+| 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | — | pending |
+| 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | — | — |
 
 ## Details
 
