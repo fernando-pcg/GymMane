@@ -1,13 +1,14 @@
 name: Fork APK
 
 # Builds GymMane+ on every push to main and publishes the APKs as a release.
-# Pull requests into main build and run the tests without a release: the
-# APKs stay as run artifacts so they can be tried before merging.
+# Pushes to feat/ and fix/ branches and pull requests into main build and run
+# the tests without a release: the APKs stay as run artifacts, so a branch can
+# be checked and tried before any pull request is opened.
 # Runs only in the fork: the original repository uses build-apk.yml.
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**', 'fix/**']
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -131,7 +132,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish release
-        if: env.HAS_KEY == 'true' && github.event_name != 'pull_request'
+        if: env.HAS_KEY == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.name }}

@@ -38,6 +38,7 @@ updates its row in this table.
 | 21 | Fix: heart rate and steps no longer reset when the other device changes the workout | [#3](https://github.com/fernando-pcg/GymMane-Plus/pull/3) | ✓ | pending |
 | 22 | Metric food units with weights in lb (food in g or ml, water in liters) | this PR | — | pending |
 | 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | this PR | — | pending |
+| 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | this PR | — | — |
 
 ## Details
 
@@ -234,4 +235,10 @@ updates its row in this table.
 - The watch shows "Get ready N" in the session header during the countdown;
   a tap starts the workout now, like the phone's full-screen countdown.
   Skipping on either device starts both.
+
+### 24. CI on feature branches
+- `build-fork.yml` also runs on pushes to `feat/**` and `fix/**` branches:
+  analyze, tests and APK artifacts, so a branch is checked before any pull
+  request exists. Only `main` publishes a release (a manual run on another
+  branch no longer does).
 
