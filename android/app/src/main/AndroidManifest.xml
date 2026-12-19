@@ -88,6 +88,16 @@
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview"/>
         </service>
         <service
+            android:name=".NutritionTileService"
+            android:exported="true"
+            android:label="@string/tile_nutri_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER"/>
+            </intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_nutri_preview"/>
+        </service>
+        <service
             android:name=".GymComplicationService"
             android:exported="true"
             android:icon="@drawable/ic_complication"

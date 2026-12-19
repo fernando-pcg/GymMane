@@ -2,6 +2,8 @@ package com.gymmane.app
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import io.flutter.plugin.common.MethodChannel
@@ -12,19 +14,43 @@ object WearSurfaces {
     const val CHANNEL = "gymmane/wear"
     private const val PREFS = "gymmane_wear"
 
+    private val main = Handler(Looper.getMainLooper())
+    private var dart: MethodChannel? = null
+
     fun attach(context: Context, channel: MethodChannel) {
+        dart = channel
+        val app = context.applicationContext
         channel.setMethodCallHandler { call, result ->
-            if (call.method != "update") {
-                result.notImplemented()
-                return@setMethodCallHandler
+            when (call.method) {
+                "update" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args != null) {
+                        save(context, args)
+                        refresh(context)
+                    }
+                    result.success(null)
+                }
+                "nutri" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args != null) {
+                        NutritionTileStore.saveBase(app, args)
+                        NutritionTileStore.requestUpdate(app)
+                    }
+                    result.success(null)
+                }
+                "takeTile" -> result.success(NutritionTileStore.take(app))
+                else -> result.notImplemented()
             }
-            val args = call.arguments as? Map<*, *>
-            if (args != null) {
-                save(context, args)
-                refresh(context)
-            }
-            result.success(null)
         }
+    }
+
+    fun detach() {
+        dart?.setMethodCallHandler(null)
+        dart = null
+    }
+
+    fun tilePending() {
+        main.post { dart?.invokeMethod("tilePending", null) }
     }
 
     private fun save(context: Context, args: Map<*, *>) {

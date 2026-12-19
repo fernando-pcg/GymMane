@@ -39,8 +39,9 @@ updates its row in this table.
 | 22 | Metric food units with weights in lb (food in g or ml, water in liters) | [#4](https://github.com/fernando-pcg/GymMane-Plus/pull/4) | ✓ | pending |
 | 23 | Fix: the start countdown is shared, so the watch and the phone start the clock together | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | ✓ | pending |
 | 24 | CI also checks pushes to `feat/` and `fix/` branches, without a release | [#5](https://github.com/fernando-pcg/GymMane-Plus/pull/5) | ✓ | — |
-| 25 | Today panel on the watch: water, supplements, shakes, fasting, body weight, kcal and protein, logged offline and synced to the phone | pending | pending | pending |
-| 26 | Progress on the watch: recovery, this week and recent workouts | pending | pending | pending |
+| 25 | Today panel on the watch: water, supplements, shakes, fasting, body weight, kcal and protein, logged offline and synced to the phone | [#6](https://github.com/fernando-pcg/GymMane-Plus/pull/6) | ✓ | pending |
+| 26 | Progress on the watch: recovery, this week and recent workouts | [#6](https://github.com/fernando-pcg/GymMane-Plus/pull/6) | ✓ | pending |
+| 27 | Water & protein tile on the watch, with the app's filling glass and shaker and one-tap logging | pending | pending | pending |
 
 ## Details
 
@@ -263,3 +264,17 @@ updates its row in this table.
   still recovering and the hours left, this week's training days and PRs,
   and the last five workouts (duration, sets, kcal). Read-only, from the
   workouts the watch already has.
+
+### 27. Water & protein tile on the watch
+- A second Wear OS tile, **Water & protein**, next to the workout tile. It
+  draws today's water glass and protein shaker filling up, the same vessels
+  the phone's nutrition screen and home widgets use, with the amount and the
+  goal under each.
+- **+ glass** and **+ <shake> g** log from the tile without opening the app.
+  The tile updates at once and sends the op straight to the phone. The ops
+  use the Today panel's format (#25), so the phone applies each one once.
+  Tapping a vessel opens the Today screen.
+- The frames are drawn by the watch app and cached. The tile resets at the
+  day change, and it refreshes when the phone sends a new view of the day,
+  even while the watch app is closed. Contract in
+  [WATCH_TILE.md](WATCH_TILE.md).

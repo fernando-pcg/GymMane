@@ -87,6 +87,13 @@ The watch sends `intake` after every tap and when the phone is reachable again.
 Each device reads the other's DataItem on start and resume. Unlike `live`,
 `end`, `logged` and `hr`, these two never go stale when read from a DataItem.
 
+The water & protein tile ([WATCH_TILE.md](WATCH_TILE.md)) also sends `intake`,
+natively, without Flutter. It uses its own `dev` (`tile` plus 8 hex
+characters) and `rev` 0. It sends a message only, with no DataItem. Its ops are
+also handed to the watch app's queue, so the phone may see the same op id twice,
+and its ledger applies it once. While the watch app is closed, the tile reads
+incoming `nutri` messages itself to stay current.
+
 ## Ordering and conflicts
 
 - `rev` is a Lamport counter kept by `PeerLink`: a local change sends

@@ -13,4 +13,8 @@
     <string-array name="android_wear_capabilities" translatable="false">
         <item>gymmane_plus</item>
     </string-array>
+    <string name="tile_nutri_label">Water &amp; protein</string>
+    <string name="tile_nutri_today">Today</string>
+    <string name="tile_nutri_glass">+ glass</string>
+    <string name="tile_nutri_empty">Open GymMane+ on your watch</string>
 </resources>

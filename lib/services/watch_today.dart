@@ -272,6 +272,13 @@ class WatchToday extends ChangeNotifier {
     );
   }
 
+  /// The protein goal from the last view, even when that view is from an
+  /// earlier day; null when totals are off.
+  int? get proteinGoal {
+    final totals = _part('totals');
+    return totals == null ? null : _int(totals['proteinGoal']);
+  }
+
   // Actions -------------------------------------------------------------------
 
   Map<String, dynamic> _queue(String type, [Map<String, dynamic> extra = const {}]) {
@@ -292,6 +299,24 @@ class WatchToday extends ChangeNotifier {
     final op = _queue('water', {'ml': ml.clamp(1, 5000)});
     _lastAdd = {'of': 'water', 'at': op['at'], 'ml': op['ml']};
     _commit();
+  }
+
+  /// Takes water and shake ops stored by the tile. Ids already queued or
+  /// acknowledged by the current view are skipped. Undo stays watch-only.
+  void adopt(List<Map<String, dynamic>> ops) {
+    final known = {
+      for (final op in _ops) op['id'],
+      for (final id in (_view?['acked'] as List?) ?? const []) '$id',
+    };
+    var added = false;
+    for (final op in ops) {
+      final id = op['id'];
+      if ((op['t'] != 'water' && op['t'] != 'shake') || id is! String || id.isEmpty || op['at'] is! num) continue;
+      if (!known.add(id)) continue;
+      _ops.add(Map<String, dynamic>.from(op));
+      added = true;
+    }
+    if (added) _commit();
   }
 
   void toggleSupp(String id) {

@@ -96,7 +96,12 @@ class _WearShellState extends State<WearShell> with WidgetsBindingObserver {
   static const _open = MethodChannel('gymmane/open');
 
   void _openRoute(String? route) {
-    if (!mounted || route != 'play') return;
+    if (!mounted) return;
+    if (route == 'today') {
+      if (fit.route != 'wearToday') fit.pushRoute('wearToday');
+      return;
+    }
+    if (route != 'play') return;
     final s = fit.session;
     if (s != null && !s.complete) {
       if (fit.route != 'session') fit.resumeSession();

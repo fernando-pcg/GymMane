@@ -30,6 +30,7 @@ import 'services/watch_today.dart';
 import 'wear/wear_app.dart';
 import 'wear/wear_surfaces.dart';
 import 'wear/wear_sync.dart';
+import 'wear/wear_tile.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +64,10 @@ Future<void> main() async {
   _onWatch = watch;
   fit.addListener(_sessionSideEffects);
   _sessionSideEffects();
-  if (watch) await WatchToday.instance.init();
+  if (watch) {
+    await WatchToday.instance.init();
+    unawaited(NutriTile.init());
+  }
   unawaited(PeerLink.instance.init(watch: watch));
 
   if (watch) {
