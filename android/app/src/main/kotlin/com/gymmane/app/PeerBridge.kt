@@ -114,28 +114,32 @@ object PeerBridge {
             result.success(0)
             return
         }
+        sendRaw(ctx, path, data) { result.success(it) }
+    }
+
+    fun sendRaw(ctx: Context, path: String, data: String, done: (Int) -> Unit = {}) {
         try {
             val bytes = data.toByteArray(Charsets.UTF_8)
             Wearable.getCapabilityClient(ctx)
                 .getCapability(CAPABILITY, CapabilityClient.FILTER_REACHABLE)
                 .addOnCompleteListener { capTask: Task<CapabilityInfo> ->
                     if (!capTask.isSuccessful) {
-                        result.success(0)
+                        done(0)
                         return@addOnCompleteListener
                     }
                     val nodes = capTask.result?.nodes ?: emptySet()
                     if (nodes.isEmpty()) {
-                        result.success(0)
+                        done(0)
                         return@addOnCompleteListener
                     }
                     val client = Wearable.getMessageClient(ctx)
                     val sends = nodes.map { client.sendMessage(it.id, path, bytes) }
                     Tasks.whenAllComplete(sends).addOnCompleteListener {
-                        result.success(sends.count { it.isSuccessful })
+                        done(sends.count { it.isSuccessful })
                     }
                 }
         } catch (e: Exception) {
-            result.success(0)
+            done(0)
         }
     }
 

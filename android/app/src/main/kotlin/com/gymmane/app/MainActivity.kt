@@ -386,6 +386,7 @@ class MainActivity : FlutterActivity() {
         NfcBridge.detach(this)
         WatchLinkBridge.detach()
         PeerBridge.detach()
+        WearSurfaces.detach()
         MotionBridge.detach(this)
         HealthBridge.channel = null
         keepEngine = LiveNotifier.anyActive

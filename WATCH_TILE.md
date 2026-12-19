@@ -107,13 +107,13 @@ implied.
 - **Title:** "Today" / "Hoy", 12sp, grey `#9A9A9A`.
 - **Columns:** one per part that is on (water, protein). The row is centered and
   holds a single column if only one part is on. Each column has, top to bottom:
-  - The vessel frame image, 56dp tall, with width from the frame's aspect ratio.
+  - The vessel frame image, 52dp tall, with width from the frame's aspect ratio.
   - The value, 18sp bold, white, or sage `#8FA377` once it reaches the goal.
     Water: `L` mode shows liters with up to 2 decimals, trailing zeros trimmed,
     using `dec` (`1.25 L`). `oz` mode shows whole fl oz (`ml / 29.5735`, as
     `42 oz`). Protein shows `92 g`.
   - The goal line, 11sp grey: `/ 2.5 L`, `/ 85 oz` or `/ 150 g`.
-  - A pill button, 30dp tall and about 64dp wide, with 11–12sp bold dark text
+  - A pill button, 28dp tall and 58dp wide, with 11–12sp bold dark text
     `#0A0A0A`.
     - Water pill: "+ glass" / "+ vaso", background `#7FA8C9`.
     - Protein pill: `+ <shake.g> g`, background `#D9A184`. It only shows when

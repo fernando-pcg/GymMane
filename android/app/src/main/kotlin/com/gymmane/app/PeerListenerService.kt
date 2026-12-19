@@ -35,6 +35,10 @@ class PeerListenerService : WearableListenerService() {
             return
         }
         PeerBridge.storePending(this, path, data)
+        try {
+            NutritionTileStore.onPeerData(this, data)
+        } catch (e: Exception) {
+        }
         if (data.contains("\"kind\":\"live\"")) {
             notifyLive()
         } else if (data.contains("\"kind\":\"end\"")) {
