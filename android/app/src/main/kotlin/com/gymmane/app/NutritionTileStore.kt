@@ -219,7 +219,7 @@ object NutritionTileStore {
         val seq = p.getLong(SEQ, 0L) + 1L
         op.put("id", "$device-$now-$seq")
         op.put("at", now)
-        val ops = loadOps(p).filter { it.optLong("at", 0L) >= now - 2 * DAY_MS }
+        val ops = loadOps(p).filter { it.optLong("at", 0L) >= now - 2 * DAY_MS }.toMutableList()
         ops.add(op)
         p.edit().putString(PENDING, opsArray(ops).toString()).putLong(SEQ, seq).commit()
         send(ctx, device, ops, now)
